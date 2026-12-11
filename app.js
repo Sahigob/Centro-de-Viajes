@@ -319,33 +319,78 @@ async function importPlan(file) {
   finally { $("importPlanInput").value=""; }
 }
 
-function openGoogleMaps(routeMode) {
-  if (!state.plan.length || state.plan.some(p => !hasCoordinates(p))) return;
-
-  // Google Maps admite hasta tres paradas intermedias en enlaces móviles.
-  // El último destino queda fijo; optimize:true reorganiza las intermedias.
-  if (state.plan.length > 4) {
-    alert("Google Maps admite hasta 3 paradas intermedias en móviles. Divide esta planificación en grupos de hasta 4 destinos para no dejar visitas fuera del recorrido.");
-    return;
-  }
-
-  const destination = state.plan[state.plan.length - 1];
+function buildGoogleMapsUrl(stops) {
+  const destination = stops[stops.length - 1];
   const params = new URLSearchParams({
     api: "1",
     destination: `${destination.lat},${destination.lng}`,
     travelmode: "driving",
     dir_action: "navigate"
   });
-  const waypoints = state.plan.slice(0, -1).map(p => `${p.lat},${p.lng}`);
-  if (waypoints.length) {
-    const waypointValue = routeMode === "optimized"
-      ? `optimize:true|${waypoints.join("|")}`
-      : waypoints.join("|");
-    params.set("waypoints", waypointValue);
+  const waypoints = stops.slice(0, -1).map(p => `${p.lat},${p.lng}`);
+  if (waypoints.length) params.set("waypoints", waypoints.join("|"));
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+function openGoogleMapsOrdered() {
+  if (!state.plan.length || state.plan.some(p => !hasCoordinates(p))) return;
+  if (state.plan.length > 4) {
+    alert("Google Maps admite hasta 3 paradas intermedias en móviles. Divide esta planificación en grupos de hasta 4 destinos para no dejar visitas fuera del recorrido.");
+    return;
+  }
+  window.location.href = buildGoogleMapsUrl(state.plan);
+}
+
+async function openGoogleMapsOptimized() {
+  if (!state.plan.length || state.plan.some(p => !hasCoordinates(p))) return;
+  if (state.plan.length > 4) {
+    alert("Google Maps admite hasta 3 paradas intermedias en móviles. Divide esta planificación en grupos de hasta 4 destinos para no dejar visitas fuera del recorrido.");
+    return;
+  }
+  if (state.plan.length < 3) {
+    window.location.href = buildGoogleMapsUrl(state.plan);
+    return;
   }
 
-  // Sin origin, Google Maps toma la ubicación actual del teléfono.
-  window.location.href = `https://www.google.com/maps/dir/?${params.toString()}`;
+  const button = $("openGoogleMapsOptimizedBtn");
+  button.disabled = true;
+  const originalText = button.textContent;
+  button.textContent = "Calculando orden…";
+
+  try {
+    if (!navigator.geolocation) throw new Error("Este navegador no permite obtener tu ubicación para optimizar el recorrido.");
+    const position = await new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: false, timeout: 12000, maximumAge: 60000
+      });
+    });
+    const origin = {lat: position.coords.latitude, lng: position.coords.longitude};
+    const stops = state.plan;
+    const coordinates = [origin, ...stops].map(p => `${p.lng},${p.lat}`).join(";");
+    const url = `https://router.project-osrm.org/trip/v1/driving/${coordinates}?source=first&destination=last&roundtrip=false&overview=false`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("El servicio gratuito de cálculo de rutas no responde ahora mismo.");
+    const data = await response.json();
+    if (data.code !== "Ok" || !Array.isArray(data.waypoints)) {
+      throw new Error("No se ha podido calcular un orden optimizado para estas visitas.");
+    }
+    const ordered = data.waypoints
+      .map((waypoint, inputIndex) => ({waypoint, inputIndex}))
+      .filter(item => item.inputIndex > 0)
+      .sort((a,b) => a.waypoint.waypoint_index - b.waypoint.waypoint_index)
+      .map(item => stops[item.inputIndex - 1]);
+    if (ordered.length !== stops.length) throw new Error("El cálculo no ha devuelto todas las paradas.");
+    window.location.href = buildGoogleMapsUrl(ordered);
+  } catch (error) {
+    let message = error?.message || "No se ha podido optimizar el recorrido.";
+    if (error?.code === 1) message = "Has denegado el permiso de ubicación. Permítelo en el navegador para optimizar el recorrido.";
+    else if (error?.code === 2) message = "No se ha podido determinar tu ubicación. Comprueba el GPS e inténtalo de nuevo.";
+    else if (error?.code === 3) message = "La localización ha tardado demasiado. Inténtalo de nuevo.";
+    alert(message);
+  } finally {
+    button.disabled = false;
+    button.textContent = originalText;
+  }
 }
 
 async function openPrevision(routeMode) {
@@ -418,8 +463,8 @@ $("categoryFilters").addEventListener("click",event=>{
 });
 $("exportPlanBtn").addEventListener("click",exportPlan);
 $("importPlanInput").addEventListener("change",event=>importPlan(event.target.files?.[0]));
-$("openGoogleMapsOrderedBtn").addEventListener("click",()=>openGoogleMaps("selection-order"));
-$("openGoogleMapsOptimizedBtn").addEventListener("click",()=>openGoogleMaps("optimized"));
+$("openGoogleMapsOrderedBtn").addEventListener("click",openGoogleMapsOrdered);
+$("openGoogleMapsOptimizedBtn").addEventListener("click",openGoogleMapsOptimized);
 $("sendOrderedBtn").addEventListener("click",()=>openPrevision("selection-order"));
 $("sendOptimizedBtn").addEventListener("click",()=>openPrevision("optimized"));
 $("refreshBtn").addEventListener("click",async()=>{
