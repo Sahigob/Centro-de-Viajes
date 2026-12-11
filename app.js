@@ -220,6 +220,8 @@ function renderPlan() {
   $("exportPlanBtn").disabled = state.plan.length === 0;
   $("sendOrderedBtn").disabled = !ready;
   $("sendOptimizedBtn").disabled = !ready;
+  $("openGoogleMapsOrderedBtn").disabled = !ready;
+  $("openGoogleMapsOptimizedBtn").disabled = !ready;
 }
 function renderAll() { renderClients(); renderPlaces(); renderPlan(); renderNearbyResults(); }
 
@@ -316,6 +318,36 @@ async function importPlan(file) {
   } catch(error) { alert(error.message || "No se ha podido recuperar el archivo."); }
   finally { $("importPlanInput").value=""; }
 }
+
+function openGoogleMaps(routeMode) {
+  if (!state.plan.length || state.plan.some(p => !hasCoordinates(p))) return;
+
+  // Google Maps admite hasta tres paradas intermedias en enlaces móviles.
+  // El último destino queda fijo; optimize:true reorganiza las intermedias.
+  if (state.plan.length > 4) {
+    alert("Google Maps admite hasta 3 paradas intermedias en móviles. Divide esta planificación en grupos de hasta 4 destinos para no dejar visitas fuera del recorrido.");
+    return;
+  }
+
+  const destination = state.plan[state.plan.length - 1];
+  const params = new URLSearchParams({
+    api: "1",
+    destination: `${destination.lat},${destination.lng}`,
+    travelmode: "driving",
+    dir_action: "navigate"
+  });
+  const waypoints = state.plan.slice(0, -1).map(p => `${p.lat},${p.lng}`);
+  if (waypoints.length) {
+    const waypointValue = routeMode === "optimized"
+      ? `optimize:true|${waypoints.join("|")}`
+      : waypoints.join("|");
+    params.set("waypoints", waypointValue);
+  }
+
+  // Sin origin, Google Maps toma la ubicación actual del teléfono.
+  window.location.href = `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
 async function openPrevision(routeMode) {
   if (!state.plan.length || state.plan.some(p=>!hasCoordinates(p))) return;
   const originText = $("routeOrigin").value.trim();
@@ -386,6 +418,8 @@ $("categoryFilters").addEventListener("click",event=>{
 });
 $("exportPlanBtn").addEventListener("click",exportPlan);
 $("importPlanInput").addEventListener("change",event=>importPlan(event.target.files?.[0]));
+$("openGoogleMapsOrderedBtn").addEventListener("click",()=>openGoogleMaps("selection-order"));
+$("openGoogleMapsOptimizedBtn").addEventListener("click",()=>openGoogleMaps("optimized"));
 $("sendOrderedBtn").addEventListener("click",()=>openPrevision("selection-order"));
 $("sendOptimizedBtn").addEventListener("click",()=>openPrevision("optimized"));
 $("refreshBtn").addEventListener("click",async()=>{
