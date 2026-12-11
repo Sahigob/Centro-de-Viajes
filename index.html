@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6fa">
+  <meta name="description" content="Centro de Viajes by sahigob: clientes cercanos y lugares guardados para aprovechar tus desplazamientos.">
+  <title>Centro de Viajes by sahigob</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">CV</div>
+      <div class="brand-copy">
+        <h1>Centro de Viajes</h1>
+        <div class="brand-by">by sahigob</div>
+      </div>
+      <div class="topbar-actions">
+        <span id="connectionBadge" class="connection-badge">Sin conectar</span>
+        <button id="logoutBtn" class="button button-quiet hidden" type="button">Salir</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="loginView" class="login-wrap">
+        <div class="login-card">
+          <div class="eyebrow">Tu asistente de visitas</div>
+          <h2>Entra para consultar tus datos</h2>
+          <p>Usa el mismo correo y contraseña que ya utilizas en tus aplicaciones. Centro de Viajes iniciará sesión por separado en AppRutas y Memoria de Viajes, sin cambiar sus cuentas.</p>
+          <form id="loginForm">
+            <label for="email">Correo electrónico</label>
+            <input id="email" name="email" type="email" autocomplete="username" required placeholder="tu correo">
+            <label for="password">Contraseña</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Tu contraseña">
+            <button id="loginBtn" class="button button-primary button-full" type="submit">Conectar mis aplicaciones</button>
+          </form>
+          <p id="loginMessage" class="form-message" role="status"></p>
+          <div class="privacy-note"><span>🔒</span> La contraseña solo se utiliza para iniciar sesión. No se guarda ni se envía a ningún servidor propio.</div>
+        </div>
+      </section>
+
+      <section id="workspace" class="workspace hidden">
+        <section class="intro-row">
+          <div>
+            <div class="eyebrow">Planificación comercial</div>
+            <h2>¿A qué clientes vas a visitar?</h2>
+            <p>Selecciona los clientes que ya tienes concertados. Buscaremos otros clientes de tu cartera que estén cerca de cualquiera de ellos.</p>
+          </div>
+          <button id="refreshBtn" class="button button-quiet" type="button">↻ Actualizar datos</button>
+        </section>
+
+        <section class="source-status" aria-label="Estado de las conexiones">
+          <div class="source-pill"><span id="appRutasDot" class="status-dot"></span><span><strong>AppRutas</strong><small id="appRutasStatus">Pendiente</small></span></div>
+          <div class="source-pill"><span id="memoriaDot" class="status-dot"></span><span><strong>Memoria de Viajes</strong><small id="memoriaStatus">Pendiente</small></span></div>
+        </section>
+
+        <div class="content-grid">
+          <section class="panel panel-main">
+            <div class="panel-heading">
+              <div><h3>1. Clientes concertados</h3><p>Busca y marca todos los que ya te esperan.</p></div>
+              <span id="clientCount" class="count-chip">0 clientes</span>
+            </div>
+            <input id="clientSearch" class="search-input" type="search" placeholder="Buscar por nombre, dirección o ciudad…" autocomplete="off">
+            <div id="clientList" class="select-list"><div class="empty-state">Conecta AppRutas para cargar tus clientes.</div></div>
+            <div class="selection-footer"><span id="selectedCount">Ningún cliente seleccionado</span><button id="clearSelectionBtn" class="text-button" type="button">Limpiar selección</button></div>
+            <div class="search-controls">
+              <div class="radius-control"><label for="radiusSelect">Considerar clientes hasta</label><select id="radiusSelect"><option value="10">10 km</option><option value="20">20 km</option><option value="30" selected>30 km</option><option value="50">50 km</option><option value="75">75 km</option></select></div>
+              <button id="findNearbyBtn" class="button button-primary" type="button" disabled>Buscar clientes cercanos</button>
+            </div>
+            <p class="helper-text">La distancia se calcula por carretera entre cada posible cliente y el cliente concertado más próximo. No se organiza la agenda: tú decides a quién llamar y cuándo visitarlo.</p>
+          </section>
+
+          <section class="panel panel-side">
+            <div class="panel-heading"><div><h3>2. Mis sitios guardados</h3><p>Solo consulta tus propios favoritos.</p></div><span id="placeCount" class="count-chip">0 lugares</span></div>
+            <div class="category-filters" id="categoryFilters">
+              <button class="filter-chip active" data-category="all" type="button">Todos</button>
+              <button class="filter-chip" data-category="comer" type="button">🍽️ Comer</button>
+              <button class="filter-chip" data-category="cafe" type="button">☕ Café</button>
+              <button class="filter-chip" data-category="dormir" type="button">🏨 Dormir</button>
+              <button class="filter-chip" data-category="comprar" type="button">🛍️ Comprar</button>
+              <button class="filter-chip" data-category="gasolinera" type="button">⛽ Gasolinera</button>
+              <button class="filter-chip" data-category="otros" type="button">Otros</button>
+            </div>
+            <div id="placesList" class="place-list"><div class="empty-state">Conecta Memoria de Viajes para consultar tus lugares.</div></div>
+            <p class="helper-text">No se buscan establecimientos nuevos ni se muestran recomendaciones externas. Al seleccionar clientes concertados, se calculan las distancias por carretera a tus lugares guardados cercanos.</p>
+          </section>
+        </div>
+
+        <section id="nearbyPanel" class="panel results-panel hidden">
+          <div class="panel-heading results-heading"><div><div class="eyebrow">Oportunidades de visita</div><h3>Clientes que tienes cerca</h3><p id="nearbySummary">Resultados ordenados por distancia.</p></div><button id="clearResultsBtn" class="button button-quiet" type="button">Cerrar resultados</button></div>
+          <div id="nearbyResults" class="results-list"></div>
+          <div class="results-actions"><span id="extraSelectedCount">0 añadidos a la planificación</span><button id="addChosenBtn" class="button button-primary" type="button" disabled>Añadir seleccionados</button></div>
+        </section>
+
+        <section class="panel plan-panel">
+          <div class="panel-heading"><div><div class="eyebrow">Tu selección</div><h3>3. Planificación del viaje</h3><p>Reúne las visitas concertadas y las que decidas añadir.</p></div><span id="planCount" class="count-chip">0 paradas</span></div>
+          <div id="planList" class="plan-list"><div class="empty-state">Selecciona los clientes concertados para empezar.</div></div>
+          <div class="plan-toolbar">
+            <input id="planName" type="text" maxlength="90" placeholder="Nombre del viaje, por ejemplo: Valencia – semana del 14">
+            <button id="exportPlanBtn" class="button button-quiet" type="button" disabled>Guardar copia</button>
+            <label class="button button-quiet import-label" for="importPlanInput">Recuperar copia</label><input id="importPlanInput" class="visually-hidden" type="file" accept="application/json,.json">
+          </div>
+          <div class="route-export">
+            <div class="route-origin">
+              <strong>Enviar a Previsión Viajes</strong>
+              <small>Indica desde dónde comienza este desplazamiento. Allí podrás respetar el orden o pedir que se optimice.</small>
+              <label for="routeOrigin">Punto de salida</label><input id="routeOrigin" type="text" value="Madrid, España" maxlength="180" placeholder="Dirección, hotel o ciudad">
+              <div class="route-date-row"><label for="routeDate">Fecha <input id="routeDate" type="date"></label><label for="routeDeparture">Hora <input id="routeDeparture" type="time" value="09:00"></label></div>
+            </div>
+            <div class="route-buttons"><button id="sendOrderedBtn" class="button button-secondary" type="button" disabled>Respetar mi orden</button><button id="sendOptimizedBtn" class="button button-primary" type="button" disabled>Optimizar ruta</button></div>
+          </div>
+          <p class="helper-text">La planificación se puede exportar y recuperar mediante un archivo. No se escribe en las bases de datos de las otras aplicaciones y esta versión no guarda viajes en un servidor propio.</p>
+        </section>
+      </section>
+    </main>
+    <footer><span>Centro de Viajes</span><span>by sahigob</span><span>· Solo lectura en tus aplicaciones</span></footer>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
